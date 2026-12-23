@@ -1,0 +1,142 @@
+{
+  "name": "Daily AI News to Telegram",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e101",
+      "name": "Every day at 8:30 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {"url": "https://openai.com/news/rss.xml"},
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e102",
+      "name": "OpenAI News RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [480, 80]
+    },
+    {
+      "parameters": {"url": "https://blog.google/technology/ai/rss/"},
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e103",
+      "name": "Google AI RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [480, 190]
+    },
+    {
+      "parameters": {"url": "https://deepmind.google/blog/rss.xml"},
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e104",
+      "name": "Google DeepMind RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {"url": "https://techcrunch.com/category/artificial-intelligence/feed/"},
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e105",
+      "name": "TechCrunch AI RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [480, 410]
+    },
+    {
+      "parameters": {"url": "https://news.google.com/rss/search?q=artificial%20intelligence%20when%3A1d&amp;hl=en-IN&amp;gl=IN&amp;ceid=IN%3Aen"},
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e106",
+      "name": "Latest AI Headlines RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [480, 520]
+    },
+    {
+      "parameters": {
+        "jsCode": "const sourceNodes = [\n  ['OpenAI', 'OpenAI News RSS'],\n  ['Google AI', 'Google AI RSS'],\n  ['Google DeepMind', 'Google DeepMind RSS'],\n  ['TechCrunch AI', 'TechCrunch AI RSS'],\n  ['AI News', 'Latest AI Headlines RSS'],\n];\nconst cutoff = Date.now() - 30 * 60 * 60 * 1000;\nconst seen = new Set();\nconst stories = [];\nconst clean = (value) => String(value || '').replace(/&lt;[^&gt;]*&gt;/g, ' ').replace(/&amp;nbsp;/gi, ' ').replace(/&amp;amp;/gi, '&amp;').replace(/&amp;#39;|&amp;apos;/gi, \"'\").replace(/&amp;quot;/gi, '\"').replace(/&amp;lt;/gi, '&lt;').replace(/&amp;gt;/gi, '&gt;').replace(/\\s+/g, ' ').trim();\nconst esc = (value) => clean(value).replace(/&amp;/g, '&amp;amp;').replace(/&lt;/g, '&amp;lt;').replace(/&gt;/g, '&amp;gt;').replace(/\"/g, '&amp;quot;');\nfor (const [source, nodeName] of sourceNodes) {\n  let entries = [];\n  try { entries = $(nodeName).all(); } catch (error) { entries = []; }\n  for (const entry of entries) {\n    const item = entry.json || {};\n    const title = clean(item.title);\n    const link = String(item.link || item.guid || '').trim();\n    const rawDate = item.isoDate || item.pubDate || item.published || item.date;\n    const published = rawDate ? new Date(rawDate).getTime() : NaN;\n    if (!title || !link || !Number.isFinite(published) || published &lt; cutoff) continue;\n    const key = link.split('?')[0].toLowerCase() || title.toLowerCase();\n    if (seen.has(key)) continue;\n    seen.add(key);\n    const summary = clean(item.contentSnippet || item.summary || item.description || item.content || '');\n    stories.push({ title, link, source, published, summary });\n  }\n}\nstories.sort((a, b) =&gt; b.published - a.published);\nconst selected = stories.slice(0, 8);\nconst today = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'full' }).format(new Date());\nlet message = `&lt;b&gt;🤖 Daily AI Briefing&lt;/b&gt;\\n&lt;i&gt;${today} · Last 30 hours&lt;/i&gt;\\n\\n`;\nif (!selected.length) {\n  message += 'No new AI stories were found in the selected feeds during the last 30 hours.\\n\\n';\n} else {\n  selected.forEach((story, index) =&gt; {\n    const shortSummary = story.summary ? story.summary.slice(0, 220) : '';\n    message += `&lt;b&gt;${index + 1}. ${esc(story.title)}&lt;/b&gt;\\n`;\n    message += `&lt;i&gt;${esc(story.source)}&lt;/i&gt;`;\n    if (shortSummary) message += ` — ${esc(shortSummary)}${story.summary.length &gt; 220 ? '…' : ''}`;\n    message += `\\n&lt;a href=\"${esc(story.link)}\"&gt;Read source&lt;/a&gt;\\n\\n`;\n  });\n}\nmessage += '&lt;i&gt;Sources: OpenAI, Google AI, DeepMind, TechCrunch, Google News&lt;/i&gt;';\nreturn [{ json: { message } }];"
+      },
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e107",
+      "name": "Filter and Build Daily Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [760, 300]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e108",
+      "name": "Send AI Briefing to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [1000, 300]
+    },
+    {
+      "name": "Merge OpenAI and Google",
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e110",
+      "type": "n8n-nodes-base.merge",
+      "position": [700, 120],
+      "parameters": {"options": {}, "mode": "append"},
+      "typeVersion": 3.2
+    },
+    {
+      "name": "Merge DeepMind",
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e111",
+      "type": "n8n-nodes-base.merge",
+      "position": [870, 190],
+      "parameters": {"options": {}, "mode": "append"},
+      "typeVersion": 3.2
+    },
+    {
+      "name": "Merge TechCrunch",
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e112",
+      "type": "n8n-nodes-base.merge",
+      "position": [1040, 260],
+      "parameters": {"options": {}, "mode": "append"},
+      "typeVersion": 3.2
+    },
+    {
+      "name": "Merge Latest AI News",
+      "id": "1d294ddc-67c4-490b-b20d-9c5768c0e113",
+      "type": "n8n-nodes-base.merge",
+      "position": [1210, 330],
+      "parameters": {"options": {}, "mode": "append"},
+      "typeVersion": 3.2
+    }
+  ],
+  "connections": {
+    "Every day at 8:30 AM": {"main": [[{"node": "OpenAI News RSS", "type": "main", "index": 0}, {"node": "Google AI RSS", "type": "main", "index": 0}, {"node": "Google DeepMind RSS", "type": "main", "index": 0}, {"node": "TechCrunch AI RSS", "type": "main", "index": 0}, {"node": "Latest AI Headlines RSS", "type": "main", "index": 0}]]},
+    "OpenAI News RSS": {"main": [[{"index": 0, "node": "Merge OpenAI and Google", "type": "main"}]]},
+    "Google AI RSS": {"main": [[{"index": 1, "node": "Merge OpenAI and Google", "type": "main"}]]},
+    "Google DeepMind RSS": {"main": [[{"index": 1, "node": "Merge DeepMind", "type": "main"}]]},
+    "TechCrunch AI RSS": {"main": [[{"index": 1, "node": "Merge TechCrunch", "type": "main"}]]},
+    "Latest AI Headlines RSS": {"main": [[{"index": 1, "node": "Merge Latest AI News", "type": "main"}]]},
+    "Merge OpenAI and Google": {"main": [[{"index": 0, "node": "Merge DeepMind", "type": "main"}]]},
+    "Merge DeepMind": {"main": [[{"index": 0, "node": "Merge TechCrunch", "type": "main"}]]},
+    "Merge TechCrunch": {"main": [[{"index": 0, "node": "Merge Latest AI News", "type": "main"}]]},
+    "Merge Latest AI News": {"main": [[{"index": 0, "node": "Filter and Build Daily Digest", "type": "main"}]]},
+    "Filter and Build Daily Digest": {"main": [[{"index": 0, "node": "Send AI Briefing to Telegram", "type": "main"}]]}
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1", "timezone": "Asia/Kolkata"},
+  "versionId": "1d294ddc-67c4-490b-b20d-9c5768c0e109",
+  "meta": {"templateCredsSetupCompleted": false},
+  "tags": []
+}
